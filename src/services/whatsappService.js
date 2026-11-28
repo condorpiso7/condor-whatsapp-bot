@@ -6,7 +6,6 @@ import {
   DisconnectReason,
   fetchLatestBaileysVersion,
 } from "@whiskeysockets/baileys";
-import qrcode from "qrcode-terminal";
 import pino from "pino";
 import { EventEmitter } from "events";
 
@@ -16,10 +15,14 @@ let sock = null;
 let estaConectado = false;
 let reconectando = false;
 let inicioEnCurso = false;
+let ultimoQR = null;
 
 const AUTH_DIR = process.env.BAILEYS_AUTH_DIR || "auth_info_baileys";
 
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const obtenerUltimoQR = () => ultimoQR;
+export const obtenerEstadoConexion = () => estaConectado;
 
 export const iniciarWhatsApp = async () => {
   if (inicioEnCurso) return;
@@ -51,15 +54,14 @@ export const iniciarWhatsApp = async () => {
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
-        console.log("\n==========================================");
-        console.log("ESCANEA ESTE QR CON EL WHATSAPP DEL HOTEL:");
-        console.log("==========================================\n");
-        qrcode.generate(qr, { small: true });
+        ultimoQR = qr;
+        console.log("📱 Nuevo código QR generado. Ábrelo en /qr desde tu dominio público.");
       }
 
       if (connection === "open") {
         estaConectado = true;
         reconectando = false;
+        ultimoQR = null;
         console.log(`✅ ¡WhatsApp conectado y listo en recepción! (Sesión en: ${rutaAbsolutaAuth})`);
       }
 
@@ -77,6 +79,7 @@ export const iniciarWhatsApp = async () => {
         );
 
         if (esLoggedOut) {
+          ultimoQR = null;
           console.error(
             "⚠️ Sesión cerrada desde WhatsApp (loggedOut). Elimina los archivos de la carpeta de sesión y vuelve a escanear el QR."
           );
