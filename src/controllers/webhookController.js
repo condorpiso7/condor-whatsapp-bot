@@ -7,8 +7,13 @@ import {
   guardarMensaje,
   obtenerHistorialGemini,
   activarModoHumano,
+  desactivarModoHumano,
 } from "../services/hotelService.js";
-import { enviarTextoWhatsApp, enviarImagenWhatsApp } from "../services/whatsappService.js";
+import {
+  enviarTextoWhatsApp,
+  enviarImagenWhatsApp,
+  esMensajeDelBot,
+} from "../services/whatsappService.js";
 
 const extraerContenidoMensaje = (msg) => {
   const contenido =
@@ -53,23 +58,52 @@ const limpiarHistorialActual = (historial, textoUsuario) => {
 
 export const procesarMensajeBaileys = async (msg) => {
   try {
-    if (!msg?.message || msg.key?.fromMe) return;
+    if (!msg?.message) return;
 
-    const jid = msg.key.remoteJid;
+    const jid = msg.key?.remoteJid;
     if (!jid || jid === "status@broadcast" || jid.endsWith("@g.us")) return;
 
     const telefonoLimpio = jid.split("@")[0].split(":")[0].trim();
     if (!telefonoLimpio) return;
 
+    // 1. Detectar mensajes salientes (fromMe)
+    if (msg.key?.fromMe) {
+      // Si el ID fue generado por el propio bot, ignorar para no auto-pausarse
+      if (esMensajeDelBot(msg.key?.id)) return;
+
+      const { textoUsuario } = extraerContenidoMensaje(msg);
+      const comando = (textoUsuario || "").trim().toLowerCase();
+
+      if (comando === "/activar" || comando === "!bot") {
+        await asegurarConversacion(telefonoLimpio, "Huésped");
+        await desactivarModoHumano(telefonoLimpio);
+        console.log(`▶️ [BOT REACTIVADO] Chat ${telefonoLimpio} devuelto a la IA.`);
+        return;
+      }
+
+      // Cualquier mensaje manual del recepcionista pausa el bot en este chat
+      await asegurarConversacion(telefonoLimpio, "Atendido por Recepción");
+      await activarModoHumano(telefonoLimpio);
+      if (textoUsuario) {
+        await guardarMensaje(telefonoLimpio, "model", `[Recepción]: ${textoUsuario}`, "texto");
+      }
+      console.log(`⏸️ [PAUSA AUTOMÁTICA] Recepción intervino en ${telefonoLimpio}.`);
+      return;
+    }
+
+    // 2. Flujo normal para mensajes entrantes
     const nombreCliente = msg.pushName || "Huésped";
     const { textoUsuario, tipoMedia } = extraerContenidoMensaje(msg);
 
     if (!textoUsuario) return;
 
+    console.log(`📩 [ENTRANTE] ${telefonoLimpio} (${nombreCliente}): "${textoUsuario}"`);
+
     const conversacion = await asegurarConversacion(telefonoLimpio, nombreCliente);
     await guardarMensaje(telefonoLimpio, "user", textoUsuario, tipoMedia);
 
     if (conversacion?.modo_humano) {
+      console.log(`🔇 [SILENCIADO] ${telefonoLimpio} está en modo_humano=true. No responde IA.`);
       return;
     }
 
@@ -100,8 +134,10 @@ export const procesarMensajeBaileys = async (msg) => {
       : null;
 
     if (rapida) {
+      console.log(`⚡ [RESPUESTA RÁPIDA] Aplicada para ${telefonoLimpio}`);
       respuestaIA = `${rapida.texto}\n${rapida.tagsImagen.join(" ")}`.trim();
     } else {
+      console.log(`🤖 [GEMINI] Consultando IA para ${telefonoLimpio}...`);
       respuestaIA = await generarRespuestaRecepcion({
         mensajeUsuario: textoUsuario,
         historial,
@@ -145,6 +181,7 @@ export const procesarMensajeBaileys = async (msg) => {
     if (textoLimpio) {
       await enviarTextoWhatsApp(jid, textoLimpio);
       await guardarMensaje(telefonoLimpio, "model", textoLimpio, "texto");
+      console.log(`✅ [ENVIADO] Respuesta enviada a ${telefonoLimpio}`);
     }
 
     const clavesUnicas = [...new Set(tagsImagen)];

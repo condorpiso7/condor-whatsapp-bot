@@ -132,8 +132,19 @@ export const obtenerHistorialGemini = async (telefono, limite = 12) => {
 };
 
 export const activarModoHumano = async (telefono) => {
-  await supabase
+  const { error } = await supabase
     .from("bot_conversaciones")
     .update({ modo_humano: true, estado_flujo: "esperando_recepcion" })
     .eq("telefono", telefono);
+
+  if (error) console.error("Error activando modo humano:", error);
+};
+
+export const desactivarModoHumano = async (telefono) => {
+  const { error } = await supabase
+    .from("bot_conversaciones")
+    .update({ modo_humano: false, estado_flujo: "explorando" })
+    .eq("telefono", telefono);
+
+  if (error) console.error("Error desactivando modo humano:", error);
 };

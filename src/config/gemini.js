@@ -11,8 +11,8 @@ if (!apiKey) {
 
 const genAI = new GoogleGenerativeAI(apiKey || "");
 
-const modeloPrincipal = (process.env.GEMINI_MODEL || "gemini-3.8-flash").trim();
-const modeloRespaldo = (process.env.GEMINI_FALLBACK_MODEL || "gemini-3.7-flash").trim();
+const modeloPrincipal = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+const modeloRespaldo = (process.env.GEMINI_FALLBACK_MODEL || "gemini-2.0-flash").trim();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -137,15 +137,15 @@ REGLAS ESTRICTAS:
         2
       );
     } catch (errorRespaldo) {
-  console.warn(
-    "[Gemini] Respaldo tampoco disponible:",
-    errorRespaldo?.status || errorRespaldo?.message
-  );
-  const mensajesContingencia = [
-    "Disculpa, en este momento tenemos un alto volumen de consultas y el sistema está tardando un poco más de lo normal. Por favor indícanos qué tipo de habitación buscas y en qué fechas para asistirte enseguida.",
-    "¡Hola! Estamos presentando una alta demanda en este instante. Si nos indicas habitación, cantidad de personas y fechas, te respondemos a la brevedad.",
-  ];
-  return mensajesContingencia[Math.floor(Math.random() * mensajesContingencia.length)];
+      console.error(
+        "[Gemini] Respaldo tampoco disponible:",
+        errorRespaldo?.status || errorRespaldo?.message
+      );
+      const mensajesContingencia = [
+        "Disculpa, en este momento tenemos un alto volumen de consultas y el sistema está tardando un poco más de lo normal. Por favor indícanos qué tipo de habitación buscas y en qué fechas para asistirte enseguida.",
+        "¡Hola! Estamos presentando una alta demanda en este instante. Si nos indicas habitación, cantidad de personas y fechas, te respondemos a la brevedad.",
+      ];
+      return mensajesContingencia[Math.floor(Math.random() * mensajesContingencia.length)];
     }
   }
 };

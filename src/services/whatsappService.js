@@ -18,9 +18,18 @@ let inicioEnCurso = false;
 let ultimoQR = null;
 
 const AUTH_DIR = process.env.BAILEYS_AUTH_DIR || "auth_info_baileys";
+const mensajesEnviadosPorBot = new Set();
 
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const registrarIdBot = (resultadoEnvio) => {
+  const id = resultadoEnvio?.key?.id;
+  if (!id) return;
+  mensajesEnviadosPorBot.add(id);
+  setTimeout(() => mensajesEnviadosPorBot.delete(id), 60000);
+};
+
+export const esMensajeDelBot = (id) => Boolean(id && mensajesEnviadosPorBot.has(id));
 export const obtenerUltimoQR = () => ultimoQR;
 export const obtenerEstadoConexion = () => estaConectado;
 
@@ -137,7 +146,8 @@ export const enviarTextoWhatsApp = async (jid, texto) => {
 
   for (let intento = 1; intento <= 2; intento++) {
     try {
-      await sock.sendMessage(jid, { text: texto });
+      const enviado = await sock.sendMessage(jid, { text: texto });
+      registrarIdBot(enviado);
       return;
     } catch (error) {
       console.error(`Error enviando texto WhatsApp (intento ${intento}):`, error);
@@ -158,10 +168,11 @@ export const enviarImagenWhatsApp = async (jid, imageUrl, caption = "") => {
 
   for (let intento = 1; intento <= 2; intento++) {
     try {
-      await sock.sendMessage(jid, {
+      const enviado = await sock.sendMessage(jid, {
         image: { url: imageUrl },
         caption,
       });
+      registrarIdBot(enviado);
       return;
     } catch (error) {
       console.error(`Error enviando imagen WhatsApp (intento ${intento}):`, error);
